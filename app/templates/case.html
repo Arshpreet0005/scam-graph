@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Case File {{ r.operation.id or r.id }} — {{ r.seed_domain }}</title>
+<style>
+  :root { --ink:#14161a; --muted:#5b6270; --line:#d9dde3; --red:#b42318; --amber:#b54708; --green:#067647; --bg:#f6f7f9; }
+  * { box-sizing:border-box }
+  body { font:11pt/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color:var(--ink); margin:0; background:#fff }
+  .page { max-width: 960px; margin: 0 auto; padding: 32px 40px 60px }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 14px; margin-bottom: 18px; display:flex; justify-content:space-between; gap:24px }
+  h1 { font-size: 20pt; margin: 0 0 4px } h2 { font-size: 13pt; margin: 26px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; break-after: avoid }
+  .muted { color: var(--muted) } .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 9.5pt; word-break: break-all }
+  .verdict { text-align:right; min-width: 200px }
+  .score { font-size: 30pt; font-weight: 700; line-height: 1 }
+  .pill { display:inline-block; padding:2px 10px; border-radius: 999px; font-weight:600; font-size:9.5pt; color:#fff }
+  .v-red { background: var(--red) } .v-amber { background: var(--amber) } .v-green { background: var(--green) }
+  table { width:100%; border-collapse: collapse; font-size: 9.5pt; margin: 6px 0 }
+  th, td { text-align:left; padding: 5px 7px; border-bottom: 1px solid var(--line); vertical-align: top }
+  th { background: var(--bg); font-weight: 600 }
+  tr { break-inside: avoid }
+  .summary { background: var(--bg); border-left: 4px solid var(--ink); padding: 12px 16px; }
+  .grid { display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0 }
+  .kpi { border:1px solid var(--line); border-radius:8px; padding:10px 12px } .kpi b { font-size: 16pt; display:block }
+  .tick { text-align:center; font-weight:700 } .tick.on { color: var(--red) }
+  .prio { font-weight:700; white-space:nowrap }
+  .disclaimer { font-size: 8.5pt; color: var(--muted); margin-top: 28px; border-top:1px solid var(--line); padding-top:8px }
+  .printbar { position:sticky; top:0; background:#14161a; color:#fff; padding:8px 40px; display:flex; justify-content:space-between; font-size:10pt }
+  .printbar button { background:#fff; border:0; border-radius:6px; padding:4px 12px; font-weight:600; cursor:pointer }
+  @media print { .printbar { display:none } .page { padding: 0 } @page { size: A4; margin: 14mm } }
+</style></head>
+<body>
+<div class="printbar"><span>Scam Graph · Case {{ r.id }}{% if r.mode == 'demo' %} · DEMO DATA (fictional){% endif %}</span><button onclick="window.print()">Save as PDF</button></div>
+<div class="page">
+<header>
+  <div>
+    <div class="muted">CYBER-CRIME CASE FILE · Generated {{ generated }}</div>
+    <h1>{{ r.operation.id or ('CASE-' ~ r.id|upper) }}: {{ r.seed_domain }}</h1>
+    <div>Reported link: <span class="mono">{{ r.seed }}</span></div>
+    {% if r.impersonated_brands %}<div>Impersonating: <b>{{ r.impersonated_brands|map('upper')|join(', ') }}</b></div>{% endif %}
+  </div>
+  <div class="verdict">
+    <div class="score">{{ r.score }}<span class="muted" style="font-size:12pt">/100</span></div>
+    <span class="pill {{ 'v-red' if r.score >= 60 else 'v-amber' if r.score >= 35 else 'v-green' }}">{{ r.verdict }}</span>
+  </div>
+</header>
+
+<div class="grid">
+  <div class="kpi"><span class="muted">Linked sites</span><b>{{ r.operation.domains|length }}</b></div>
+  <div class="kpi"><span class="muted">Payment endpoints</span><b>{{ r.targets|selectattr('type','in',['upi','bank_account','crypto'])|list|length }}</b></div>
+  <div class="kpi"><span class="muted">Phone / chat handles</span><b>{{ r.targets|selectattr('type','in',['phone','whatsapp','telegram'])|list|length }}</b></div>
+  <div class="kpi"><span class="muted">Evidence items</span><b>{{ evidence|length }}</b></div>
+</div>
+
+<h2>1. Executive summary</h2>
+<div class="summary">{{ r.narrative }}</div>
+<div class="muted" style="font-size:8.5pt">Summary source: {{ r.narrative_source }}. All statements are derived from the evidence below.</div>
+
+<h2>2. Immediate actions (ordered by how fast they stop losses)</h2>
+<table><tr><th>Priority</th><th>Agency</th><th>Action</th><th>Legal instrument</th></tr>
+{% for a in actions %}<tr><td class="prio">{{ a.priority }}</td><td>{{ a.who }}</td>
+<td>{{ a.what }}{% if a.ids %}<div class="mono">{{ a.ids|join(' · ') }}</div>{% endif %}</td><td>{{ a.how }}</td></tr>{% endfor %}
+</table>
+
+<h2>3. Money trail</h2>
+<table><tr><th>Type</th><th>Identifier</th><th>Seen on</th><th>Who can act</th></tr>
+{% for t in r.targets if t.type in ['upi','bank_account','crypto'] %}
+<tr><td>{{ t.type|upper }}</td><td class="mono">{{ t.value }}</td><td>{{ t.seen_on|join(', ') }}</td><td>{{ t.action }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">No payment identifiers found on the pages.</td></tr>{% endfor %}
+</table>
+
+<h2>4. Contact channels used to handle victims</h2>
+<table><tr><th>Type</th><th>Identifier</th><th>Seen on</th><th>Who can act</th></tr>
+{% for t in r.targets if t.type in ['phone','whatsapp','telegram','email'] %}
+<tr><td>{{ t.type|upper }}</td><td class="mono">{{ t.value }}</td><td>{{ t.seen_on|join(', ') }}</td><td>{{ t.action }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">None found.</td></tr>{% endfor %}
+</table>
+
+<h2>5. The operation: sites under common control</h2>
+<table><tr><th>Domain</th><th>Risk</th><th>Registered</th><th>Server</th><th>Registrar</th><th>Found via</th></tr>
+{% for d in domains %}<tr><td class="mono"><b>{{ d.name }}</b>{% if d.brands %}<br><span class="muted">fakes {{ d.brands|join(', ') }}</span>{% endif %}</td>
+<td>{{ d.score }}</td><td>{{ d.created }}{% if d.age is not none %}<br><span class="muted">{{ d.age }} days old</span>{% endif %}</td>
+<td class="mono">{{ d.ips|join(', ') }}</td><td>{{ d.registrar or '—' }}</td><td>{{ d.via }}</td></tr>{% endfor %}
+</table>
+
+{% if matrix_rows %}
+<h2>6. Attribution proof: shared fingerprints</h2>
+<p class="muted">Each row is an identifier found on more than one site. Sharing a payment ID, phone number or analytics ID is strong evidence of a single operator.</p>
+<table><tr><th>Fingerprint</th><th>Why it matters</th>{% for c in matrix_cols %}<th style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:8pt">{{ c }}</th>{% endfor %}</tr>
+{% for row in matrix_rows %}<tr><td class="mono">{{ row.value }}</td><td>{{ row.why }}</td>
+{% for on in row.cells %}<td class="tick {{ 'on' if on }}">{{ '●' if on else '' }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>7. Infrastructure & takedown contacts</h2>
+<table><tr><th>Target</th><th>Details</th><th>Abuse contact</th></tr>
+{% for t in r.targets if t.type in ['domain','ip'] %}
+<tr><td class="mono">{{ t.value }}</td><td>{% if t.type=='ip' %}{{ t.isp }}, {{ t.country }}{% else %}Registrar: {{ t.registrar or 'n/a' }}{% endif %}</td><td class="mono">{{ t.abuse or 'n/a' }}</td></tr>
+{% endfor %}</table>
+
+<h2>8. Applicable law (indicative)</h2>
+<table><tr><th>Provision</th><th>Offence</th><th>Basis in evidence</th></tr>
+{% for l in laws %}<tr><td><b>{{ l.law }}</b></td><td>{{ l.title }}</td><td>{{ l.basis }}</td></tr>{% endfor %}
+</table>
+
+<h2>9. Risk indicators</h2>
+<table><tr><th>Indicator</th><th>Weight</th><th>Detail</th><th>On</th></tr>
+{% for s in r.top_signals %}<tr><td>{{ s.code }}</td><td>{{ s.weight }}</td><td>{{ s.detail }}</td><td class="mono">{{ s.node.split(':',1)[1] }}</td></tr>{% endfor %}
+</table>
+
+<h2>10. Evidence log & chain of custody</h2>
+<p class="muted">Each capture is stored byte-for-byte in the evidence bundle as <span class="mono">evidence/&lt;sha256&gt;.bin</span>. Verify with <span class="mono">sha256sum -c MANIFEST.sha256</span>.</p>
+<table><tr><th>#</th><th>Captured</th><th>Source</th><th>SHA-256</th></tr>
+{% for e in evidence %}<tr><td>{{ loop.index }}</td><td>{{ e.captured_at|utc }}</td><td>{{ e.source }}<br><span class="muted">{{ e.summary }}</span></td><td class="mono">{{ e.sha256 }}</td></tr>{% endfor %}
+</table>
+
+<div class="disclaimer">
+Generated automatically by Scam Graph from publicly accessible data at the time of capture ({{ r.stats.elapsed_s }} s, {{ r.stats.nodes }} entities, {{ r.stats.edges }} links).
+Legal provisions are indicative and must be confirmed by the Investigating Officer. Automated attribution is investigative lead material, not proof of identity of any individual.
+{% if r.mode == 'demo' %}<b>This case was generated from a fictional demo dataset; all names, numbers and domains are invented.</b>{% endif %}
+</div>
+</div></body></html>
